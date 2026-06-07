@@ -44,6 +44,7 @@ module "lambda" {
   source = "./modules/lambda"
 
   project_name      = var.project_name
+  account_id        = local.account_id
   lambda_source_dir = "${path.root}/../lambdas"
   build_dir         = "${path.root}/.build"
   runtime           = var.lambda_runtime

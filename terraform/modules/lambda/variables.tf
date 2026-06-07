@@ -3,6 +3,11 @@ variable "project_name" {
   type        = string
 }
 
+variable "account_id" {
+  description = "AWS account ID, used to scope the S3 invoke permission (confused-deputy hardening)."
+  type        = string
+}
+
 variable "lambda_source_dir" {
   description = "Absolute/relative path to the lambdas/ directory containing producer/processor/summary."
   type        = string

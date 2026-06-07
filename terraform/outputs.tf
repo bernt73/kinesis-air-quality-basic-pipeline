@@ -3,6 +3,11 @@ output "cloudfront_url" {
   value       = module.cloudfront.cloudfront_url
 }
 
+output "dashboard_feed_url" {
+  description = "Full URL of the public dashboard feed (what the frontend polls)."
+  value       = "${module.cloudfront.cloudfront_url}/public/latest.json"
+}
+
 output "data_bucket_name" {
   description = "Name of the data/feed S3 bucket."
   value       = module.s3.bucket_name

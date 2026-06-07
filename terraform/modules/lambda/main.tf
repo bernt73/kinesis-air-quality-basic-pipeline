@@ -110,9 +110,10 @@ resource "aws_lambda_function" "summary" {
 resource "aws_lambda_permission" "allow_s3" {
   statement_id  = "AllowS3Invoke"
   action        = "lambda:InvokeFunction"
-  function_name = aws_lambda_function.summary.function_name
-  principal     = "s3.amazonaws.com"
-  source_arn    = var.bucket_arn
+  function_name  = aws_lambda_function.summary.function_name
+  principal      = "s3.amazonaws.com"
+  source_arn     = var.bucket_arn
+  source_account = var.account_id
 }
 
 resource "aws_s3_bucket_notification" "raw_object_created" {
