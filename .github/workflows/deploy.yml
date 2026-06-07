@@ -1,0 +1,104 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "deploy (apply) or destroy"
+        type: choice
+        options: [deploy, destroy]
+        default: deploy
+
+permissions:
+  contents: read
+  id-token: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    if: github.event_name == 'push' || inputs.action == 'deploy'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.5"
+      - name: Terraform init
+        run: |
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          terraform -chdir=terraform init \
+            -backend-config="bucket=kinesis-aq-tfstate-${ACCOUNT_ID}" \
+            -backend-config="region=${{ secrets.AWS_REGION }}"
+      - name: Terraform apply
+        env:
+          TF_VAR_openaq_api_key: ${{ secrets.OPENAQ_API_KEY }}
+        run: terraform -chdir=terraform apply -auto-approve -input=false
+
+  integration_test:
+    needs: deploy
+    if: github.event_name == 'push' || inputs.action == 'deploy'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.5"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Terraform init
+        run: |
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          terraform -chdir=terraform init \
+            -backend-config="bucket=kinesis-aq-tfstate-${ACCOUNT_ID}" \
+            -backend-config="region=${{ secrets.AWS_REGION }}"
+      - name: Read Terraform outputs
+        id: tf
+        run: |
+          echo "cloudfront_url=$(terraform -chdir=terraform output -raw cloudfront_url)" >> "$GITHUB_OUTPUT"
+      - name: Install test deps
+        run: pip install pytest requests boto3
+      - name: Run integration tests
+        env:
+          CLOUDFRONT_URL: ${{ steps.tf.outputs.cloudfront_url }}
+        run: pytest integration_tests/ -q
+
+  destroy:
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'destroy'
+    runs-on: ubuntu-latest
+    environment: destroy-gate
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.5"
+      - name: Terraform init
+        run: |
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          terraform -chdir=terraform init \
+            -backend-config="bucket=kinesis-aq-tfstate-${ACCOUNT_ID}" \
+            -backend-config="region=${{ secrets.AWS_REGION }}"
+      - name: Terraform destroy
+        env:
+          TF_VAR_openaq_api_key: ${{ secrets.OPENAQ_API_KEY }}
+        run: terraform -chdir=terraform destroy -auto-approve -input=false
