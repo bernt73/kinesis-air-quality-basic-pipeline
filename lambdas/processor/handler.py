@@ -65,12 +65,17 @@ def lambda_handler(event, context):
     client = None
     processed = 0
     dropped = 0
+    # Records whose delivery to Firehose failed are reported back to the
+    # event-source mapping so ONLY those are retried (ReportBatchItemFailures),
+    # avoiding duplicate redelivery of records already sent in this batch.
+    batch_item_failures = []
 
     for rec in event.get("Records", []):
-        raw = rec.get("kinesis", {}).get("data")
+        kinesis = rec.get("kinesis", {})
+        raw = kinesis.get("data")
         try:
             decoded = decode_record(raw)
-        except Exception:  # noqa: BLE001 — undecodable payload, drop and continue
+        except Exception:  # noqa: BLE001 — undecodable payload; retrying won't help, drop it
             dropped += 1
             logger.warning("dropping undecodable record: %r", raw)
             continue
@@ -84,9 +89,20 @@ def lambda_handler(event, context):
         data = (json.dumps(enriched) + "\n").encode("utf-8")
         if client is None:
             client = _firehose_client()
-        client.put_record(DeliveryStreamName=stream, Record={"Data": data})
-        processed += 1
+        try:
+            client.put_record(DeliveryStreamName=stream, Record={"Data": data})
+            processed += 1
+        except Exception:  # noqa: BLE001 — transient Firehose error; report for retry
+            seq = kinesis.get("sequenceNumber")
+            logger.exception("firehose delivery failed for record %s", seq)
+            if seq is not None:
+                batch_item_failures.append({"itemIdentifier": seq})
 
-    summary = {"processed": processed, "dropped": dropped}
-    logger.info("processor summary: %s", summary)
+    summary = {
+        "processed": processed,
+        "dropped": dropped,
+        "batchItemFailures": batch_item_failures,
+    }
+    logger.info("processor summary: processed=%d dropped=%d failed=%d",
+                processed, dropped, len(batch_item_failures))
     return summary

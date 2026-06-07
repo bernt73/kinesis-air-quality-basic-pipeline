@@ -76,3 +76,34 @@ def test_lambda_handler_forwards_valid_and_skips_malformed():
     forwarded = json.loads(sent)
     assert forwarded["pipeline_version"] == "1.0.0"
     assert "ingestion_timestamp" in forwarded
+
+
+def test_value_zero_is_forwarded():
+    fake_firehose = mock.MagicMock()
+    zero = {**VALID_RECORD, "value": 0.0}
+    event = {"Records": [{"kinesis": {"data": _b64(zero), "sequenceNumber": "s1"}}]}
+    env = {"FIREHOSE_STREAM": "kinesis-aq-firehose", "PIPELINE_VERSION": "1.0.0"}
+    with mock.patch.dict(os.environ, env, clear=False), \
+         mock.patch.object(handler, "_firehose_client", return_value=fake_firehose):
+        result = handler.lambda_handler(event, None)
+    assert result["processed"] == 1
+    assert result["dropped"] == 0
+    assert fake_firehose.put_record.call_count == 1
+
+
+def test_firehose_failure_reported_as_batch_item_failure():
+    fake_firehose = mock.MagicMock()
+    # first delivery succeeds, second raises -> only the second is reported for retry
+    fake_firehose.put_record.side_effect = [{"RecordId": "1"}, RuntimeError("throttled")]
+    event = {
+        "Records": [
+            {"kinesis": {"data": _b64(VALID_RECORD), "sequenceNumber": "seq-1"}},
+            {"kinesis": {"data": _b64(VALID_RECORD), "sequenceNumber": "seq-2"}},
+        ]
+    }
+    env = {"FIREHOSE_STREAM": "kinesis-aq-firehose", "PIPELINE_VERSION": "1.0.0"}
+    with mock.patch.dict(os.environ, env, clear=False), \
+         mock.patch.object(handler, "_firehose_client", return_value=fake_firehose):
+        result = handler.lambda_handler(event, None)
+    assert result["processed"] == 1
+    assert result["batchItemFailures"] == [{"itemIdentifier": "seq-2"}]

@@ -92,3 +92,32 @@ def test_lambda_handler_puts_records_for_each_city():
         sent_records.extend(call.kwargs["Records"])
     assert len(sent_records) == 4
     assert all("PartitionKey" in r and "Data" in r for r in sent_records)
+
+
+def test_records_sent_excludes_kinesis_partial_failures():
+    fake_kinesis = mock.MagicMock()
+    # one of the four records fails inside an otherwise-200 PutRecords response
+    fake_kinesis.put_records.return_value = {
+        "FailedRecordCount": 1,
+        "Records": [{}, {"ErrorCode": "ProvisionedThroughputExceededException"}, {}, {}],
+    }
+
+    def fake_fetch(url, api_key):
+        if url.endswith("/latest"):
+            return LATEST_OBJ
+        return {"results": [LOCATION_OBJ]}
+
+    env = {
+        "CITY_LOCATION_MAP": '{"Tokyo": "1214510", "London": "148"}',
+        "OPENAQ_API_KEY": "k",
+        "OPENAQ_BASE_URL": "https://api.openaq.org/v3",
+        "KINESIS_STREAM": "kinesis-aq-stream",
+    }
+    with mock.patch.dict(os.environ, env, clear=False), \
+         mock.patch.object(handler, "fetch_json", side_effect=fake_fetch), \
+         mock.patch.object(handler, "_kinesis_client", return_value=fake_kinesis):
+        result = handler.lambda_handler({}, None)
+
+    # 4 attempted, 1 failed -> 3 actually delivered
+    assert result["records_sent"] == 3
+    assert result["records_failed"] == 1

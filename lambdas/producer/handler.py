@@ -120,6 +120,7 @@ def lambda_handler(event, context):
             logger.exception("failed to fetch city %s (%s)", city_key, location_id)
 
     sent = 0
+    failed = 0
     if all_envelopes:
         client = _kinesis_client()
         for batch in chunked(all_envelopes, PUT_RECORDS_BATCH):
@@ -127,9 +128,19 @@ def lambda_handler(event, context):
                 {"Data": json.dumps(e).encode("utf-8"), "PartitionKey": e["city_key"]}
                 for e in batch
             ]
-            client.put_records(StreamName=stream, Records=records)
-            sent += len(records)
+            resp = client.put_records(StreamName=stream, Records=records)
+            # PutRecords can partially fail while returning HTTP 200; account for it.
+            batch_failed = resp.get("FailedRecordCount", 0) or 0
+            failed += batch_failed
+            sent += len(records) - batch_failed
+            if batch_failed:
+                logger.warning("%d/%d records failed in PutRecords batch", batch_failed, len(records))
 
-    summary = {"cities": len(city_map), "records_sent": sent, "errors": errors}
+    summary = {
+        "cities": len(city_map),
+        "records_sent": sent,
+        "records_failed": failed,
+        "errors": errors,
+    }
     logger.info("producer summary: %s", summary)
     return summary

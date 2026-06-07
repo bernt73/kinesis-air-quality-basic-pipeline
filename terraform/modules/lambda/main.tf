@@ -82,6 +82,10 @@ resource "aws_lambda_event_source_mapping" "kinesis_to_processor" {
   maximum_batching_window_in_seconds = 10
   bisect_batch_on_function_error     = true
   maximum_retry_attempts             = 5
+
+  # The processor returns {"batchItemFailures": [...]} so only records that
+  # failed to reach Firehose are retried (no duplicate redelivery of the rest).
+  function_response_types = ["ReportBatchItemFailures"]
 }
 
 # ---------------------------------------------------------------------------
