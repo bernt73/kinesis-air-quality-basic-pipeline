@@ -22,5 +22,10 @@ Portfolio showcase of GitHub CI/CD, Terraform IaC, and AWS streaming services
   bisect-on-error with 5 retries but no dead-letter destination; exhausted poison
   batches are dropped (acceptable for this demo; add an on-failure SQS destination
   to harden).
-- **Lambda handlers** under `lambdas/` are stubs at this stage and are implemented
-  in a later subsystem.
+- **Destroy gate:** `terraform destroy` runs only via the `Deploy` workflow's
+  manual `destroy` dispatch, gated by the `destroy-gate` GitHub Environment. That
+  protection is only real if you configure required reviewers on the
+  `destroy-gate` environment in repo settings — otherwise it runs unattended.
+- **Branch protection:** set `main` to require PRs + the four status checks
+  (`terraform-checks`, `security-scan`, `lint-and-test`, `terraform-plan`),
+  linear history, and 0 required approvals (solo developer).

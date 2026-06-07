@@ -58,6 +58,11 @@ jobs:
 
   terraform-plan:
     runs-on: ubuntu-latest
+    # Fork PRs cannot assume the OIDC role; skip the plan there rather than fail.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    concurrency:
+      group: terraform-state
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - name: Configure AWS credentials (OIDC)
@@ -79,7 +84,12 @@ jobs:
         env:
           TF_VAR_openaq_api_key: ${{ secrets.OPENAQ_API_KEY }}
         run: |
-          terraform -chdir=terraform plan -no-color -input=false 2>&1 | tee plan.txt
+          set -euo pipefail
+          # Save a binary plan, then render it with `show`: this honours
+          # `sensitive = true` (e.g. OPENAQ_API_KEY) identically to plan output,
+          # so the PR comment below never contains secret values.
+          terraform -chdir=terraform plan -no-color -input=false -out=tfplan
+          terraform -chdir=terraform show -no-color tfplan > plan.txt
       - name: Post plan as PR comment
         uses: actions/github-script@v7
         with:
