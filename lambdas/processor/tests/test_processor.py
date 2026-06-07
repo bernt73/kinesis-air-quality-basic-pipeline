@@ -1,11 +1,15 @@
 import base64
+import importlib.util
 import json
 import os
-import sys
 from unittest import mock
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import handler  # noqa: E402
+_spec = importlib.util.spec_from_file_location(
+    "processor_handler",
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "handler.py"),
+)
+handler = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(handler)
 
 
 VALID_RECORD = {
