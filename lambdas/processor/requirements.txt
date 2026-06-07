@@ -1,0 +1,1 @@
+# Processor uses only the Python standard library (boto3 is provided by the Lambda runtime).

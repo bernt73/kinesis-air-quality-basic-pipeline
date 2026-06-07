@@ -1,0 +1,1 @@
+# Producer uses only the Python standard library (urllib) — no third-party deps.

@@ -67,19 +67,15 @@ variable "summary_reserved_concurrency" {
 variable "city_location_map" {
   description = <<-EOT
     Map of city_key => OpenAQ v3 location_id (as string). Serialized into the
-    producer Lambda env var CITY_LOCATION_MAP. Tokyo is a real, active station;
-    the other four are TODO placeholders that MUST be replaced before deploy.
+    producer Lambda env var CITY_LOCATION_MAP.
   EOT
   type        = map(string)
   default = {
-    Tokyo = "1214510" # 中央区新川 (Chuo-ku, central Tokyo) — PM2.5 + NO2, active
-
-    # TODO: replace the placeholders below with real OpenAQ v3 location IDs
-    # reporting PM2.5 before deploying. See docs spec §2 "Cities & OpenAQ Location IDs".
-    Singapore    = "TODO"
-    London       = "TODO"
-    NewYork      = "TODO"
-    SanFrancisco = "TODO"
+    Tokyo        = "1214510" # 中央区新川 (Chuo-ku, central Tokyo)
+    Singapore    = "236014"
+    London       = "148"
+    NewYork      = "240"
+    SanFrancisco = "211"
   }
 }
 
