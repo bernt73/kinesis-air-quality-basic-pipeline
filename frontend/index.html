@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Air Quality — live PM2.5</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1419; --panel: #1a212b; --text: #e6edf3; --muted: #9aa7b4;
+      --green: #1f7a4d; --amber: #9a6b00; --red: #9a2b2b; --border: rgba(255,255,255,0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; line-height: 1.5;
+    }
+    header { padding: 24px 20px 8px; }
+    h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px; }
+    .status { color: var(--muted); font-size: 13px; }
+    .status.error { color: #ff8a8a; }
+    .toolbar { padding: 8px 20px 0; }
+    button {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 14px; font-size: 14px; cursor: pointer;
+    }
+    button:hover { border-color: rgba(255,255,255,0.25); }
+    main { padding: 16px 20px 40px; }
+    .grid {
+      display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--muted);
+      border-radius: 10px; padding: 14px 16px;
+    }
+    .card.level-green { border-left-color: var(--green); }
+    .card.level-amber { border-left-color: var(--amber); }
+    .card.level-red { border-left-color: var(--red); }
+    .card-city { font-size: 16px; font-weight: 500; }
+    .card-value { font-size: 26px; font-weight: 500; margin: 4px 0; }
+    .card-meta { color: var(--muted); font-size: 12px; }
+    .empty { color: var(--muted); }
+    #metrics-wrap { margin-top: 20px; overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    td.level-green { background: rgba(31,122,77,0.25); }
+    td.level-amber { background: rgba(154,107,0,0.25); }
+    td.level-red { background: rgba(154,43,43,0.3); }
+    .legend { color: var(--muted); font-size: 12px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Air Quality — live PM2.5</h1>
+    <div id="status" class="status">Loading…</div>
+  </header>
+
+  <div class="toolbar">
+    <button id="toggle-metrics" type="button">Show all metrics</button>
+  </div>
+
+  <main>
+    <section class="grid" id="city-grid" aria-label="City PM2.5 summary"></section>
+
+    <section id="metrics-wrap" hidden aria-label="All metrics">
+      <table>
+        <tbody id="metrics-table"></tbody>
+      </table>
+      <p class="legend">
+        Colour bands use WHO 24-hour guidelines and apply only to readings in µg/m³
+        (PM2.5/PM10). Gas readings reported in ppm are shown without colour.
+      </p>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
