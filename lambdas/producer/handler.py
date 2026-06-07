@@ -50,7 +50,10 @@ def build_sensor_map(location_obj):
     smap = {}
     for sensor in location_obj.get("sensors", []):
         param = sensor.get("parameter", {})
-        smap[sensor["id"]] = {"parameter": param.get("name"), "unit": param.get("units")}
+        smap[sensor["id"]] = {
+            "parameter": param.get("name"),
+            "unit": param.get("units"),
+        }
     return smap
 
 
@@ -82,7 +85,7 @@ def chunked(seq, size):
     """Yield successive lists of up to `size` items from `seq`."""
     seq = list(seq)
     for i in range(0, len(seq), size):
-        yield seq[i:i + size]
+        yield seq[i : i + size]
 
 
 def _envelopes_for_city(city_key, location_id, base_url, api_key, ingested_at):
@@ -104,7 +107,9 @@ def _envelopes_for_city(city_key, location_id, base_url, api_key, ingested_at):
 def lambda_handler(event, context):
     city_map = json.loads(os.environ["CITY_LOCATION_MAP"])
     api_key = os.environ["OPENAQ_API_KEY"]
-    base_url = os.environ.get("OPENAQ_BASE_URL", "https://api.openaq.org/v3").rstrip("/")
+    base_url = os.environ.get("OPENAQ_BASE_URL", "https://api.openaq.org/v3").rstrip(
+        "/"
+    )
     stream = os.environ["KINESIS_STREAM"]
     ingested_at = _utc_now_iso()
 
@@ -112,7 +117,9 @@ def lambda_handler(event, context):
     errors = 0
     for city_key, location_id in city_map.items():
         try:
-            envs = _envelopes_for_city(city_key, location_id, base_url, api_key, ingested_at)
+            envs = _envelopes_for_city(
+                city_key, location_id, base_url, api_key, ingested_at
+            )
             logger.info("fetched %d readings for %s", len(envs), city_key)
             all_envelopes.extend(envs)
         except Exception:  # noqa: BLE001 — one city failing must not abort the rest
@@ -134,7 +141,11 @@ def lambda_handler(event, context):
             failed += batch_failed
             sent += len(records) - batch_failed
             if batch_failed:
-                logger.warning("%d/%d records failed in PutRecords batch", batch_failed, len(records))
+                logger.warning(
+                    "%d/%d records failed in PutRecords batch",
+                    batch_failed,
+                    len(records),
+                )
 
     summary = {
         "cities": len(city_map),

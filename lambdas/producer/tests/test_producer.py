@@ -4,7 +4,9 @@ from unittest import mock
 
 _spec = importlib.util.spec_from_file_location(
     "producer_handler",
-    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "handler.py"),
+    os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "handler.py"
+    ),
 )
 handler = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(handler)
@@ -22,8 +24,16 @@ LOCATION_OBJ = {
 
 LATEST_OBJ = {
     "results": [
-        {"sensorsId": 6516386, "value": 12.4, "datetime": {"utc": "2026-06-05T11:55:00Z"}},
-        {"sensorsId": 6516563, "value": 18.3, "datetime": {"utc": "2026-06-05T11:55:00Z"}},
+        {
+            "sensorsId": 6516386,
+            "value": 12.4,
+            "datetime": {"utc": "2026-06-05T11:55:00Z"},
+        },
+        {
+            "sensorsId": 6516563,
+            "value": 18.3,
+            "datetime": {"utc": "2026-06-05T11:55:00Z"},
+        },
     ]
 }
 
@@ -56,8 +66,17 @@ def test_build_envelope_maps_reading_into_standard_shape():
 
 def test_build_envelope_returns_none_for_unknown_sensor():
     smap = handler.build_sensor_map(LOCATION_OBJ)
-    reading = {"sensorsId": 999999, "value": 1.0, "datetime": {"utc": "2026-06-05T11:55:00Z"}}
-    assert handler.build_envelope("Tokyo", LOCATION_OBJ, smap, reading, "2026-06-05T12:00:00Z") is None
+    reading = {
+        "sensorsId": 999999,
+        "value": 1.0,
+        "datetime": {"utc": "2026-06-05T11:55:00Z"},
+    }
+    assert (
+        handler.build_envelope(
+            "Tokyo", LOCATION_OBJ, smap, reading, "2026-06-05T12:00:00Z"
+        )
+        is None
+    )
 
 
 def test_chunked_splits_into_max_size_batches():
@@ -79,9 +98,9 @@ def test_lambda_handler_puts_records_for_each_city():
         "OPENAQ_BASE_URL": "https://api.openaq.org/v3",
         "KINESIS_STREAM": "kinesis-aq-stream",
     }
-    with mock.patch.dict(os.environ, env, clear=False), \
-         mock.patch.object(handler, "fetch_json", side_effect=fake_fetch), \
-         mock.patch.object(handler, "_kinesis_client", return_value=fake_kinesis):
+    with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(
+        handler, "fetch_json", side_effect=fake_fetch
+    ), mock.patch.object(handler, "_kinesis_client", return_value=fake_kinesis):
         result = handler.lambda_handler({}, None)
 
     assert fake_kinesis.put_records.called
@@ -99,7 +118,12 @@ def test_records_sent_excludes_kinesis_partial_failures():
     # one of the four records fails inside an otherwise-200 PutRecords response
     fake_kinesis.put_records.return_value = {
         "FailedRecordCount": 1,
-        "Records": [{}, {"ErrorCode": "ProvisionedThroughputExceededException"}, {}, {}],
+        "Records": [
+            {},
+            {"ErrorCode": "ProvisionedThroughputExceededException"},
+            {},
+            {},
+        ],
     }
 
     def fake_fetch(url, api_key):
@@ -113,9 +137,9 @@ def test_records_sent_excludes_kinesis_partial_failures():
         "OPENAQ_BASE_URL": "https://api.openaq.org/v3",
         "KINESIS_STREAM": "kinesis-aq-stream",
     }
-    with mock.patch.dict(os.environ, env, clear=False), \
-         mock.patch.object(handler, "fetch_json", side_effect=fake_fetch), \
-         mock.patch.object(handler, "_kinesis_client", return_value=fake_kinesis):
+    with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(
+        handler, "fetch_json", side_effect=fake_fetch
+    ), mock.patch.object(handler, "_kinesis_client", return_value=fake_kinesis):
         result = handler.lambda_handler({}, None)
 
     # 4 attempted, 1 failed -> 3 actually delivered

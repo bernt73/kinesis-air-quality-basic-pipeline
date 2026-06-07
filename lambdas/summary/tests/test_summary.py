@@ -7,7 +7,9 @@ from unittest import mock
 
 _spec = importlib.util.spec_from_file_location(
     "summary_handler",
-    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "handler.py"),
+    os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "handler.py"
+    ),
 )
 handler = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(handler)
@@ -43,7 +45,9 @@ def test_aggregate_picks_latest_per_parameter():
     ]
     cities = handler.aggregate(records)
     assert cities["Tokyo"]["parameters"]["pm25"] == {
-        "value": 12.4, "unit": "µg/m³", "measured_at": "2026-06-05T11:55:00Z"
+        "value": 12.4,
+        "unit": "µg/m³",
+        "measured_at": "2026-06-05T11:55:00Z",
     }
     assert cities["Tokyo"]["parameters"]["no2"]["value"] == 18.3
     assert cities["Tokyo"]["location_name"] == "Station"
@@ -65,7 +69,9 @@ def test_lambda_handler_reads_event_objects_and_writes_feed():
     from botocore.exceptions import ClientError
 
     raw_key = "air-quality/city=Tokyo/year=2026/month=06/day=05/hour=11/file.gz"
-    raw_bytes = _gzip_ndjson([_rec("Tokyo", "pm25", 12.4, "µg/m³", "2026-06-05T11:55:00Z")])
+    raw_bytes = _gzip_ndjson(
+        [_rec("Tokyo", "pm25", 12.4, "µg/m³", "2026-06-05T11:55:00Z")]
+    )
 
     fake_s3 = mock.MagicMock()
 
@@ -76,10 +82,19 @@ def test_lambda_handler_reads_event_objects_and_writes_feed():
 
     fake_s3.get_object.side_effect = get_object
 
-    event = {"Records": [{"s3": {"bucket": {"name": "data-bucket"}, "object": {"key": raw_key}}}]}
-    env = {"DATA_BUCKET": "data-bucket", "PUBLIC_FEED_KEY": "public/latest.json", "RAW_PREFIX": "air-quality/"}
-    with mock.patch.dict(os.environ, env, clear=False), \
-         mock.patch.object(handler, "_s3_client", return_value=fake_s3):
+    event = {
+        "Records": [
+            {"s3": {"bucket": {"name": "data-bucket"}, "object": {"key": raw_key}}}
+        ]
+    }
+    env = {
+        "DATA_BUCKET": "data-bucket",
+        "PUBLIC_FEED_KEY": "public/latest.json",
+        "RAW_PREFIX": "air-quality/",
+    }
+    with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(
+        handler, "_s3_client", return_value=fake_s3
+    ):
         result = handler.lambda_handler(event, None)
 
     assert fake_s3.put_object.called

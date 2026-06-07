@@ -63,6 +63,7 @@ pytestmark = pytest.mark.skipif(
 # Helpers / fixtures
 # --------------------------------------------------------------------------- #
 
+
 def _latest_url() -> str:
     return f"{CLOUDFRONT_URL}{LATEST_PATH}"
 
@@ -97,12 +98,15 @@ def latest_payload(latest_response: requests.Response) -> dict:
     try:
         return latest_response.json()
     except json.JSONDecodeError as exc:
-        pytest.fail(f"latest.json body is not valid JSON: {exc}\nBody: {latest_response.text[:500]}")
+        pytest.fail(
+            f"latest.json body is not valid JSON: {exc}\nBody: {latest_response.text[:500]}"
+        )
 
 
 # --------------------------------------------------------------------------- #
 # Tests: CloudFront serves the feed
 # --------------------------------------------------------------------------- #
+
 
 def test_cloudfront_serves_latest_json_200(latest_response: requests.Response):
     """CloudFront returns 200 for public/latest.json."""
@@ -126,7 +130,9 @@ def test_latest_json_contains_all_cities(latest_payload: dict):
     """All five configured cities are present in the feed."""
     cities = set(latest_payload.get("cities", {}).keys())
     missing = EXPECTED_CITIES - cities
-    assert not missing, f"latest.json missing cities: {sorted(missing)} (got {sorted(cities)})"
+    assert (
+        not missing
+    ), f"latest.json missing cities: {sorted(missing)} (got {sorted(cities)})"
 
 
 def test_each_city_has_well_formed_parameters(latest_payload: dict):
@@ -141,9 +147,9 @@ def test_each_city_has_well_formed_parameters(latest_payload: dict):
         for pname, pdata in params.items():
             missing = REQUIRED_PARAM_FIELDS - set(pdata.keys())
             assert not missing, f"{city}/{pname} missing fields: {sorted(missing)}"
-            assert isinstance(pdata["value"], (int, float)), (
-                f"{city}/{pname} value is not numeric: {pdata['value']!r}"
-            )
+            assert isinstance(
+                pdata["value"], (int, float)
+            ), f"{city}/{pname} value is not numeric: {pdata['value']!r}"
 
 
 def test_feed_is_reasonably_fresh(latest_payload: dict):
@@ -167,7 +173,10 @@ def test_feed_is_reasonably_fresh(latest_payload: dict):
 # Tests: CORS (so the GitHub Pages dashboard can fetch the feed)
 # --------------------------------------------------------------------------- #
 
-@pytest.mark.skipif(not PAGES_ORIGIN, reason="PAGES_ORIGIN not set; skipping CORS check.")
+
+@pytest.mark.skipif(
+    not PAGES_ORIGIN, reason="PAGES_ORIGIN not set; skipping CORS check."
+)
 def test_cors_allows_pages_origin():
     """A cross-origin GET from the Pages origin receives a permissive
     Access-Control-Allow-Origin header."""
@@ -175,14 +184,16 @@ def test_cors_allows_pages_origin():
     assert resp.status_code == 200
     allow_origin = resp.headers.get("Access-Control-Allow-Origin")
     assert allow_origin is not None, "no Access-Control-Allow-Origin header on response"
-    assert allow_origin in ("*", PAGES_ORIGIN), (
-        f"Access-Control-Allow-Origin={allow_origin!r} does not permit {PAGES_ORIGIN!r}"
-    )
+    assert allow_origin in (
+        "*",
+        PAGES_ORIGIN,
+    ), f"Access-Control-Allow-Origin={allow_origin!r} does not permit {PAGES_ORIGIN!r}"
 
 
 # --------------------------------------------------------------------------- #
 # Tests: caching behaviour (the feed is meant to be edge-cached ~60s)
 # --------------------------------------------------------------------------- #
+
 
 def test_response_served_via_cloudfront(latest_response: requests.Response):
     """Response carries CloudFront's cache header (X-Cache: Hit/Miss from cloudfront),

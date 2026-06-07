@@ -21,7 +21,14 @@ logger.setLevel(logging.INFO)
 
 _FIREHOSE = None
 
-REQUIRED_FIELDS = ("source", "city_key", "location_id", "parameter", "value", "measurement_time")
+REQUIRED_FIELDS = (
+    "source",
+    "city_key",
+    "location_id",
+    "parameter",
+    "value",
+    "measurement_time",
+)
 
 
 def _firehose_client():
@@ -75,7 +82,9 @@ def lambda_handler(event, context):
         raw = kinesis.get("data")
         try:
             decoded = decode_record(raw)
-        except Exception:  # noqa: BLE001 — undecodable payload; retrying won't help, drop it
+        except (
+            Exception
+        ):  # noqa: BLE001 — undecodable payload; retrying won't help, drop it
             dropped += 1
             logger.warning("dropping undecodable record: %r", raw)
             continue
@@ -103,6 +112,10 @@ def lambda_handler(event, context):
         "dropped": dropped,
         "batchItemFailures": batch_item_failures,
     }
-    logger.info("processor summary: processed=%d dropped=%d failed=%d",
-                processed, dropped, len(batch_item_failures))
+    logger.info(
+        "processor summary: processed=%d dropped=%d failed=%d",
+        processed,
+        dropped,
+        len(batch_item_failures),
+    )
     return summary

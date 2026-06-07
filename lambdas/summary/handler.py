@@ -64,7 +64,9 @@ def aggregate(records):
         )
         measured_at = rec.get("measurement_time")
         existing = city_obj["parameters"].get(param)
-        if existing is None or (measured_at or "") > (existing.get("measured_at") or ""):
+        if existing is None or (measured_at or "") > (
+            existing.get("measured_at") or ""
+        ):
             city_obj["parameters"][param] = {
                 "value": rec.get("value"),
                 "unit": rec.get("unit"),
@@ -121,6 +123,10 @@ def lambda_handler(event, context):
         CacheControl="max-age=60",
     )
 
-    summary = {"objects_read": len(keys), "records": len(records), "cities_updated": len(partial)}
+    summary = {
+        "objects_read": len(keys),
+        "records": len(records),
+        "cities_updated": len(partial),
+    }
     logger.info("summary: %s", summary)
     return summary
